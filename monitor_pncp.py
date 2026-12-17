@@ -114,7 +114,7 @@ def montar_html(novos):
 
 def enviar_email(novos):
     usuario = os.environ.get("SMTP_USER") or "paulosfurlan@gmail.com"
-    senha = os.environ["SMTP_PASS"]
+    senha = os.environ["SMTP_PASS"].replace(" ", "").strip()
     msg = MIMEMultipart("alternative")
     msg["Subject"] = f"[PNCP] {len(novos)} novo(s) edital(is): {', '.join(PALAVRAS_CHAVE)} / {', '.join(UFS)}"
     msg["From"] = usuario
