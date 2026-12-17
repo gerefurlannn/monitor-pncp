@@ -127,6 +127,59 @@ def enviar_email(novos):
         s.sendmail(usuario, [e.strip() for e in EMAIL_DESTINO.split(",")], msg.as_string())
 
 
+def montar_whatsapp(novos):
+    """Mensagens curtas para o WhatsApp, divididas em blocos de até ~1500 caracteres."""
+    cabecalho = f"*PNCP: {len(novos)} novo(s) edital(is)* ({', '.join(PALAVRAS_CHAVE)} / {', '.join(UFS)})"
+    blocos = []
+    for i, it in enumerate(novos, 1):
+        objeto = (it.get("description") or "").strip()
+        if len(objeto) > 140:
+            objeto = objeto[:137] + "..."
+        blocos.append(
+            f"{i}) *{it.get('orgao_nome','')}* ({it.get('municipio_nome','')}/{it.get('uf','')})\n"
+            f"{objeto}\n"
+            f"Valor: {moeda(it.get('valor_total_estimado'))}\n"
+            f"Propostas até: {data_br(it.get('data_fim_vigencia'))}\n"
+            f"{link_edital(it)}"
+        )
+    mensagens, atual = [], cabecalho
+    for b in blocos:
+        if len(atual) + len(b) + 2 > 1500:
+            mensagens.append(atual)
+            atual = b
+        else:
+            atual += "\n\n" + b
+    mensagens.append(atual)
+    return mensagens
+
+
+def enviar_whatsapp(novos):
+    """Envia pelo CallMeBot. Só roda se WHATSAPP_FONE e WHATSAPP_APIKEY estiverem configurados."""
+    fone = "".join(c for c in os.environ.get("WHATSAPP_FONE", "") if c.isdigit())
+    apikey = os.environ.get("WHATSAPP_APIKEY", "").strip()
+    if not fone or not apikey:
+        print("WhatsApp não configurado, pulando.")
+        return
+    if len(fone) in (10, 11):
+        fone = "55" + fone
+    for texto in montar_whatsapp(novos):
+        url = "https://api.callmebot.com/whatsapp.php?" + urllib.parse.urlencode(
+            {"phone": "+" + fone, "text": texto, "apikey": apikey}
+        )
+        for tentativa in range(3):
+            try:
+                with urllib.request.urlopen(url, timeout=60) as r:
+                    resposta = r.read().decode("utf-8", "ignore")
+                if r.status == 200 and "error" not in resposta.lower():
+                    break
+                raise RuntimeError(f"HTTP {r.status}: {resposta[:200]}")
+            except Exception as e:
+                print(f"Falha no WhatsApp ({e})")
+                time.sleep(10)
+        time.sleep(3)  # intervalo entre mensagens, recomendado pelo CallMeBot
+    print("WhatsApp enviado.")
+
+
 def main():
     vistos = set(json.loads(ARQUIVO_VISTOS.read_text())) if ARQUIVO_VISTOS.exists() else set()
 
@@ -144,6 +197,10 @@ def main():
         print(f"E-mail enviado para {EMAIL_DESTINO}.")
         vistos.update(encontrados.keys())
         ARQUIVO_VISTOS.write_text(json.dumps(sorted(vistos), indent=0))
+        try:
+            enviar_whatsapp(novos)
+        except Exception as e:
+            print(f"WhatsApp falhou, e-mail já foi enviado: {e}")
 
 
 if __name__ == "__main__":
