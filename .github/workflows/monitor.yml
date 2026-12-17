@@ -30,6 +30,8 @@ jobs:
           EMAIL_DESTINO: ${{ secrets.EMAIL_DESTINO }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          WHATSAPP_FONE: ${{ secrets.WHATSAPP_FONE }}
+          WHATSAPP_APIKEY: ${{ secrets.WHATSAPP_APIKEY }}
         run: python monitor_pncp.py
 
       - name: Salvar editais já enviados
