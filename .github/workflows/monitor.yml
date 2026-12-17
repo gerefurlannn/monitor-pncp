@@ -2,7 +2,7 @@ name: Monitor PNCP
 
 on:
   schedule:
-    - cron: "*/10 * * * *"   # a cada 10 minutos (o GitHub pode atrasar alguns minutos)
+    - cron: "7-59/10 * * * *"   # a cada 10 minutos (min 7, 17, 27...), fora dos minutos redondos
   workflow_dispatch:          # permite rodar manualmente pelo botão "Run workflow"
 
 permissions:
